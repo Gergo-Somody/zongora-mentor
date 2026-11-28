@@ -1,0 +1,2035 @@
+<!DOCTYPE html>
+<html lang="hu" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Zongora Mentor v2 — Interaktív Zongoratanuló</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        studio: {
+                            950: '#07090e',
+                            900: '#0d111a',
+                            850: '#131926',
+                            800: '#1a2234',
+                            700: '#26324b',
+                        },
+                        rh: {
+                            DEFAULT: '#38bdf8', // Sky blue for Right Hand
+                            glow: 'rgba(56, 189, 248, 0.45)',
+                            dark: '#0284c7'
+                        },
+                        lh: {
+                            DEFAULT: '#fb923c', // Warm orange for Left Hand
+                            glow: 'rgba(251, 146, 60, 0.45)',
+                            dark: '#ea580c'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar & studio polish */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0d111a; }
+        ::-webkit-scrollbar-thumb { background: #26324b; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #38bdf8; }
+
+        body {
+            background-color: #07090e;
+            color: #f1f5f9;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        .glass-panel {
+            background: rgba(19, 25, 38, 0.78);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        /* Realistic 3D Piano Keys */
+        .piano-container {
+            position: relative;
+            background: linear-gradient(180deg, #090c12 0%, #151b28 100%);
+            box-shadow: inset 0 6px 16px rgba(0,0,0,0.85);
+        }
+
+        .white-key {
+            position: relative;
+            background: linear-gradient(180deg, #f8fafc 0%, #ffffff 82%, #e2e8f0 100%);
+            border: 1px solid #94a3b8;
+            border-top: none;
+            border-radius: 0 0 7px 7px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.4), inset 0 -3px 0 #cbd5e1;
+            transition: transform 0.05s ease, background 0.08s ease, box-shadow 0.08s ease;
+            z-index: 1;
+            cursor: pointer;
+        }
+
+        .white-key:hover {
+            background: linear-gradient(180deg, #f1f5f9 0%, #f8fafc 85%, #cbd5e1 100%);
+        }
+
+        .white-key.active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), inset 0 -1px 0 #94a3b8;
+            background: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 100%);
+        }
+
+        .white-key.target-rh {
+            background: linear-gradient(180deg, #bae6fd 0%, #38bdf8 90%, #0284c7 100%) !important;
+            box-shadow: 0 0 18px rgba(56, 189, 248, 0.65), inset 0 -2px 0 #0369a1;
+            border-color: #38bdf8;
+        }
+
+        .white-key.target-lh {
+            background: linear-gradient(180deg, #fed7aa 0%, #fb923c 90%, #ea580c 100%) !important;
+            box-shadow: 0 0 18px rgba(251, 146, 60, 0.65), inset 0 -2px 0 #c2410c;
+            border-color: #fb923c;
+        }
+
+        .white-key.target-both {
+            background: linear-gradient(180deg, #ddd6fe 0%, #a855f7 90%, #7e22ce 100%) !important;
+            box-shadow: 0 0 18px rgba(168, 85, 247, 0.65);
+        }
+
+        .white-key.active-user {
+            background: linear-gradient(180deg, #a7f3d0 0%, #34d399 90%, #059669 100%) !important;
+            transform: translateY(3px);
+        }
+
+        .black-key {
+            position: absolute;
+            top: 0;
+            background: linear-gradient(180deg, #1e293b 0%, #0f172a 85%, #020617 100%);
+            border: 1px solid #020617;
+            border-top: none;
+            border-radius: 0 0 5px 5px;
+            box-shadow: 0 5px 8px rgba(0, 0, 0, 0.75), inset 0 -3px 2px rgba(255,255,255,0.12);
+            transition: transform 0.05s ease, background 0.08s ease;
+            z-index: 10;
+            cursor: pointer;
+        }
+
+        .black-key:hover {
+            background: linear-gradient(180deg, #334155 0%, #1e293b 85%, #0f172a 100%);
+        }
+
+        .black-key.active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 3px rgba(0, 0, 0, 0.85), inset 0 -1px 1px rgba(255,255,255,0.1);
+        }
+
+        .black-key.target-rh {
+            background: linear-gradient(180deg, #0284c7 0%, #38bdf8 90%, #7dd3fc 100%) !important;
+            box-shadow: 0 0 18px rgba(56, 189, 248, 0.8);
+            border-color: #7dd3fc;
+        }
+
+        .black-key.target-lh {
+            background: linear-gradient(180deg, #c2410c 0%, #fb923c 90%, #fdba74 100%) !important;
+            box-shadow: 0 0 18px rgba(251, 146, 60, 0.8);
+            border-color: #fdba74;
+        }
+
+        .black-key.active-user {
+            background: linear-gradient(180deg, #059669 0%, #10b981 90%, #6ee7b7 100%) !important;
+            transform: translateY(3px);
+        }
+
+        /* Custom Range Slider */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 999px;
+            background: #26324b;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #38bdf8;
+            margin-top: -5px;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+        .animate-pulse-glow {
+            animation: pulseGlow 1.6s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between bg-studio-950 text-slate-100">
+
+    <!-- TOP HEADER BAR -->
+    <header class="glass-panel sticky top-0 z-40 px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-white/10">
+        <!-- Brand & Song Selector Trigger -->
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
+                <i class="fa-solid fa-music text-white text-base"></i>
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="font-extrabold tracking-tight text-base sm:text-lg bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-300">Zongora Mentor</span>
+                    <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30">v2 Pro</span>
+                </div>
+                <p id="header-song-subtitle" class="text-xs text-slate-400 truncate max-w-[180px] sm:max-w-xs">Válassz egy dalt a gyakorláshoz</p>
+            </div>
+        </div>
+
+        <!-- Center Transport & Practice Controls -->
+        <div class="flex items-center gap-1.5 sm:gap-2 bg-studio-900/90 p-1.5 rounded-2xl border border-white/10 shadow-inner">
+            <!-- Song Library Button -->
+            <button id="btn-open-library" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 transition shadow-md shadow-indigo-600/25">
+                <i class="fa-solid fa-book-open"></i>
+                <span>Dalkönyvtár</span>
+                <span id="song-count-badge" class="bg-white/20 text-[11px] px-1.5 py-0.2 rounded-full">10</span>
+            </button>
+
+            <div class="h-5 w-[1px] bg-white/10 mx-0.5"></div>
+
+            <!-- Restart -->
+            <button id="btn-restart" title="Újrakezdés az elejéről" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-studio-800 hover:bg-studio-700 text-slate-300 hover:text-white flex items-center justify-center transition">
+                <i class="fa-solid fa-backward-step text-xs sm:text-sm"></i>
+            </button>
+
+            <!-- Play / Pause -->
+            <button id="btn-play-pause" title="Lejátszás / Szünet (Szóköz)" class="px-3.5 h-8 sm:h-9 rounded-xl bg-sky-500 hover:bg-sky-400 text-studio-950 font-bold text-xs sm:text-sm flex items-center gap-1.5 transition shadow-md shadow-sky-500/25">
+                <i id="play-icon" class="fa-solid fa-play"></i>
+                <span id="play-label" class="hidden sm:inline">Indítás</span>
+            </button>
+
+            <!-- Mode Selector: Wait Mode vs Listen Mode -->
+            <div class="flex bg-studio-950 p-0.5 rounded-xl border border-white/10">
+                <button id="mode-wait" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-emerald-500/20 text-emerald-300 border border-emerald-500/40" title="Várakozó mód: a dal megáll, amíg le nem ütöd a helyes hangot">
+                    <i class="fa-solid fa-hand-sparkles"></i>
+                    <span class="hidden md:inline">Várakozó</span>
+                </button>
+                <button id="mode-listen" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition flex items-center gap-1.5" title="Meghallgatás mód: automatikus lejátszás">
+                    <i class="fa-solid fa-headphones"></i>
+                    <span class="hidden md:inline">Lejátszás</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Right Status Indicators (MIDI + Keyboard Guide + Sound) -->
+        <div class="flex items-center gap-2">
+            <!-- MIDI Status Pill -->
+            <div id="midi-status" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-studio-900 border border-white/10 text-xs text-slate-400" title="Web MIDI billentyűzet állapota">
+                <span id="midi-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+                <span id="midi-text" class="hidden lg:inline">Nincs MIDI eszköz</span>
+                <span class="lg:hidden">MIDI</span>
+            </div>
+
+            <!-- PC Keyboard Toggle -->
+            <button id="btn-toggle-kb-hints" class="px-2.5 py-1.5 rounded-xl bg-studio-800 hover:bg-studio-700 border border-white/10 text-xs font-medium text-sky-300 flex items-center gap-1.5 transition" title="PC billentyűzet segédlet ki/be">
+                <i class="fa-regular fa-keyboard"></i>
+                <span class="hidden md:inline">Billentyűk</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- SECONDARY TOOLBAR: HANDS, TEMPO, LOOP, VIEW MODE, SCORE -->
+    <div class="bg-studio-900/80 border-b border-white/5 px-3 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <!-- Hand Selection -->
+        <div class="flex items-center gap-1.5">
+            <span class="text-slate-400 font-medium mr-1 hidden sm:inline">Kéz:</span>
+            <button data-hand="both" class="hand-btn px-2.5 py-1 rounded-lg font-semibold bg-purple-500/20 text-purple-300 border border-purple-500/40 transition">
+                <i class="fa-solid fa-hands mr-1"></i>Két kéz
+            </button>
+            <button data-hand="right" class="hand-btn px-2.5 py-1 rounded-lg font-semibold bg-studio-800 text-slate-400 hover:text-sky-300 border border-transparent transition">
+                <span class="inline-block w-2 h-2 rounded-full bg-sky-400 mr-1"></span>Jobb (Dallam)
+            </button>
+            <button data-hand="left" class="hand-btn px-2.5 py-1 rounded-lg font-semibold bg-studio-800 text-slate-400 hover:text-orange-300 border border-transparent transition">
+                <span class="inline-block w-2 h-2 rounded-full bg-orange-400 mr-1"></span>Bal (Kíséret)
+            </button>
+        </div>
+
+        <!-- Tempo, Metronome & Loop -->
+        <div class="flex flex-wrap items-center gap-3">
+            <!-- Tempo Slider -->
+            <div class="flex items-center gap-2 bg-studio-850 px-2.5 py-1 rounded-lg border border-white/5">
+                <i class="fa-solid fa-gauge-high text-sky-400"></i>
+                <span class="text-slate-400 hidden sm:inline">Tempó:</span>
+                <input id="tempo-slider" type="range" min="50" max="125" step="5" value="100" class="w-20 sm:w-24">
+                <span id="tempo-value" class="font-mono font-bold text-sky-300 w-10 text-right">100%</span>
+            </div>
+
+            <!-- Metronome Toggle -->
+            <button id="btn-metronome" class="px-2.5 py-1 rounded-lg bg-studio-850 hover:bg-studio-800 text-slate-400 border border-white/5 flex items-center gap-1.5 transition" title="Metronóm ki/be">
+                <i class="fa-solid fa-stopwatch"></i>
+                <span class="hidden sm:inline">Metronóm</span>
+            </button>
+
+            <!-- Loop A-B Toggle -->
+            <button id="btn-loop" class="px-2.5 py-1 rounded-lg bg-studio-850 hover:bg-studio-800 text-slate-400 border border-white/5 flex items-center gap-1.5 transition" title="Ismétlődő szakasz (Loop)">
+                <i class="fa-solid fa-repeat"></i>
+                <span>Loop: <b id="loop-status">Ki</b></span>
+            </button>
+        </div>
+
+        <!-- Live Stats & View Mode -->
+        <div class="flex items-center gap-3">
+            <!-- View Switcher: Combined Sheet+Roll vs Pure Sheet -->
+            <div class="hidden md:flex bg-studio-950 p-0.5 rounded-lg border border-white/10">
+                <button id="view-hybrid" class="px-2 py-0.5 rounded-md bg-studio-800 text-sky-300 font-medium">Kotta + Roll</button>
+                <button id="view-sheet" class="px-2 py-0.5 rounded-md text-slate-400 hover:text-white font-medium">Csak Kotta</button>
+            </div>
+
+            <!-- Accuracy / Score Pill -->
+            <div class="flex items-center gap-2 bg-studio-850 px-3 py-1 rounded-lg border border-white/5">
+                <span class="text-slate-400">Pontosság:</span>
+                <span id="live-accuracy" class="font-mono font-bold text-emerald-400">100%</span>
+                <span class="text-slate-600">|</span>
+                <span id="live-progress" class="font-mono text-slate-300">0%</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN SPLIT-SCREEN WORKSPACE -->
+    <main class="flex-1 flex flex-col relative overflow-hidden">
+        
+        <!-- UPPER HALF: SCROLLING DUAL-STAFF SHEET MUSIC + PIANO ROLL CANVAS -->
+        <div id="visualizer-wrapper" class="relative flex-1 min-h-[260px] sm:min-h-[320px] w-full bg-gradient-to-b from-studio-950 via-studio-900 to-studio-950 overflow-hidden">
+            <canvas id="sheet-canvas" class="w-full h-full block"></canvas>
+
+            <!-- Floating Song Info & Current Note Prompt Overlay -->
+            <div class="absolute top-3 left-4 pointer-events-none flex flex-col gap-1">
+                <div class="flex items-center gap-2">
+                    <span id="overlay-song-title" class="text-sm sm:text-base font-bold text-white/90 drop-shadow">Örömóda (Ode to Joy)</span>
+                    <span id="overlay-song-badge" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Kezdő</span>
+                </div>
+                <div id="wait-prompt-pill" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-studio-900/90 border border-sky-500/30 text-xs text-sky-300 shadow-lg w-fit">
+                    <i class="fa-solid fa-circle-dot text-sky-400 animate-pulse"></i>
+                    <span id="wait-prompt-text">Nyomd meg az Indítás gombot vagy üss le egy billentyűt!</span>
+                </div>
+            </div>
+
+            <!-- Loop Range Quick Controls (Visible when Loop is active) -->
+            <div id="loop-controls-bar" class="hidden absolute top-3 right-4 glass-panel px-3 py-1.5 rounded-xl flex items-center gap-2 text-xs">
+                <span class="text-amber-400 font-semibold"><i class="fa-solid fa-repeat mr-1"></i>Szakasz:</span>
+                <label class="text-slate-400">Ütemtől:
+                    <input id="loop-start-bar" type="number" min="1" max="32" value="1" class="w-11 bg-studio-950 border border-white/15 rounded px-1.5 py-0.5 text-center text-white font-mono">
+                </label>
+                <label class="text-slate-400">Ütemig:
+                    <input id="loop-end-bar" type="number" min="1" max="32" value="4" class="w-11 bg-studio-950 border border-white/15 rounded px-1.5 py-0.5 text-center text-white font-mono">
+                </label>
+            </div>
+
+            <!-- Legend Bottom-Right -->
+            <div class="absolute bottom-2 right-3 pointer-events-none flex items-center gap-3 text-[11px] bg-studio-950/75 px-2.5 py-1 rounded-lg border border-white/5">
+                <span class="flex items-center gap-1.5 text-sky-300"><span class="w-2.5 h-2.5 rounded-sm bg-sky-400 inline-block"></span>Jobb kéz (Violin)</span>
+                <span class="flex items-center gap-1.5 text-orange-300"><span class="w-2.5 h-2.5 rounded-sm bg-orange-400 inline-block"></span>Bal kéz (Basszus)</span>
+            </div>
+        </div>
+
+        <!-- LOWER HALF: INTERACTIVE 3-OCTAVE PIANO KEYBOARD (C3 - C6) -->
+        <div class="w-full bg-studio-950 border-t-2 border-slate-800 px-1 sm:px-3 pt-1.5 pb-2 select-none">
+            <!-- Octave / Keyboard Quick Helper Strip -->
+            <div class="flex items-center justify-between text-[11px] text-slate-400 px-2 pb-1">
+                <div class="flex items-center gap-3">
+                    <span>Hangterjedelem: <strong class="text-slate-200">C3 – C6</strong> (37 billentyű)</span>
+                    <span class="hidden sm:inline text-slate-500">|</span>
+                    <span class="hidden sm:inline">PC kiosztás: <code class="text-sky-300 bg-studio-900 px-1.5 py-0.5 rounded">A S D F G H J K L</code> (fehér) & <code class="text-amber-300 bg-studio-900 px-1.5 py-0.5 rounded">W E T Y U O P</code> (fekete)</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span>PC Oktáv:</span>
+                    <button id="pc-oct-down" class="px-1.5 py-0.2 bg-studio-800 hover:bg-studio-700 rounded text-white font-bold">-</button>
+                    <span id="pc-oct-label" class="font-mono text-sky-300 font-bold">C4</span>
+                    <button id="pc-oct-up" class="px-1.5 py-0.2 bg-studio-800 hover:bg-studio-700 rounded text-white font-bold">+</button>
+                </div>
+            </div>
+
+            <!-- Piano Keys Container -->
+            <div id="piano-keyboard" class="piano-container w-full h-36 sm:h-44 md:h-48 rounded-b-xl overflow-hidden relative flex">
+                <!-- Keys generated dynamically by JS -->
+            </div>
+        </div>
+    </main>
+
+    <!-- SONG LIBRARY MODAL -->
+    <div id="library-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6">
+        <div class="glass-panel w-full max-w-5xl max-h-[90vh] rounded-3xl overflow-hidden flex flex-col shadow-2xl border border-white/15">
+            <!-- Modal Header -->
+            <div class="p-5 sm:p-6 border-b border-white/10 flex flex-wrap items-center justify-between gap-4 bg-studio-900/90">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-extrabold text-white flex items-center gap-2.5">
+                        <i class="fa-solid fa-compact-disc text-sky-400"></i>
+                        <span>Zongora Mentor Dalkönyvtár</span>
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-400 mt-0.5">Válassz a 10 beépített, kétkezes zongoradarab közül! Minden dal külön gyakorolható jobb és bal kézzel is.</p>
+                </div>
+                <button id="btn-close-library" class="w-9 h-9 rounded-full bg-studio-800 hover:bg-rose-500/20 hover:text-rose-400 text-slate-400 flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Category Filters & Search -->
+            <div class="px-5 py-3 bg-studio-950/60 border-b border-white/5 flex flex-wrap items-center justify-between gap-3">
+                <div id="category-filters" class="flex flex-wrap items-center gap-1.5">
+                    <button data-cat="all" class="cat-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-500 text-studio-950 transition">Összes (10)</button>
+                    <button data-cat="Kezdő" class="cat-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-studio-800 text-slate-300 hover:bg-studio-700 transition">Kezdő</button>
+                    <button data-cat="Haladó" class="cat-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-studio-800 text-slate-300 hover:bg-studio-700 transition">Haladó</button>
+                    <button data-cat="Klasszikus" class="cat-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-studio-800 text-slate-300 hover:bg-studio-700 transition">Klasszikus</button>
+                    <button data-cat="Modern / Pop" class="cat-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-studio-800 text-slate-300 hover:bg-studio-700 transition">Modern / Pop</button>
+                    <button data-cat="Magyar / Gyerekdal" class="cat-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-studio-800 text-slate-300 hover:bg-studio-700 transition">Magyar népdal / Gyerekdal</button>
+                </div>
+                <div class="relative w-full sm:w-56">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+                    <input id="song-search" type="text" placeholder="Dal vagy szerző keresése..." class="w-full bg-studio-900 border border-white/10 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500">
+                </div>
+            </div>
+
+            <!-- Song Cards Grid -->
+            <div id="song-grid" class="p-5 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                <!-- Populated dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <!-- SONG COMPLETION SUMMARY MODAL -->
+    <div id="complete-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass-panel w-full max-w-md rounded-3xl p-6 text-center border border-sky-500/30 shadow-2xl">
+            <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-400 to-sky-500 mx-auto flex items-center justify-center text-studio-950 text-3xl shadow-lg shadow-emerald-500/30 mb-4">
+                <i class="fa-solid fa-trophy"></i>
+            </div>
+            <h3 class="text-2xl font-extrabold text-white">Szép munka!</h3>
+            <p id="complete-song-name" class="text-sm text-slate-400 mt-1">Sikeresen eljátszottad a dalt!</p>
+
+            <div class="grid grid-cols-3 gap-2.5 my-5">
+                <div class="bg-studio-900/90 p-3 rounded-2xl border border-white/5">
+                    <div class="text-[11px] text-slate-400">Pontosság</div>
+                    <div id="stat-accuracy" class="text-xl font-extrabold text-emerald-400 font-mono mt-0.5">98%</div>
+                </div>
+                <div class="bg-studio-900/90 p-3 rounded-2xl border border-white/5">
+                    <div class="text-[11px] text-slate-400">Találatok</div>
+                    <div id="stat-hits" class="text-xl font-extrabold text-sky-400 font-mono mt-0.5">42/43</div>
+                </div>
+                <div class="bg-studio-900/90 p-3 rounded-2xl border border-white/5">
+                    <div class="text-[11px] text-slate-400">Értékelés</div>
+                    <div id="stat-stars" class="text-lg font-extrabold text-amber-400 mt-0.5">★★★</div>
+                </div>
+            </div>
+
+            <div class="flex gap-2.5">
+                <button id="btn-replay-song" class="flex-1 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-studio-950 font-bold text-sm transition">
+                    <i class="fa-solid fa-rotate-right mr-1.5"></i>Újra játszom
+                </button>
+                <button id="btn-next-song-lib" class="flex-1 py-2.5 rounded-xl bg-studio-800 hover:bg-studio-700 text-white font-semibold text-sm border border-white/10 transition">
+                    Másik dal
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    /**
+     * ============================================================================
+     * ZONGORA MENTOR v2 — CORE ENGINE
+     * 1. Realistic Piano Synthesizer (Web Audio API with Harmonics, ADSR & Reverb)
+     * 2. Rich 10-Song Library (Right Hand Melody + Left Hand Accompaniment + Fingerings)
+     * 3. Dual-Staff Sheet Music & Falling Piano Roll Renderer (60fps Canvas)
+     * 4. Flowkey Wait Mode + Auto-Play Listen Mode + Loop A-B + Metronome
+     * 5. Web MIDI API + PC Keyboard + Touch/Mouse Glissando Input
+     * ============================================================================
+     */
+
+    // --- MUSIC THEORY & NOTE UTILITIES ---
+    const NOTE_NAMES_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    const NOTE_NAMES_HU    = ['C', 'Cisz', 'D', 'Disz', 'E', 'F', 'Fisz', 'G', 'Gisz', 'A', 'B', 'H'];
+
+    function midiToFreq(midi) {
+        return 440 * Math.pow(2, (midi - 69) / 12);
+    }
+
+    function midiToNoteName(midi, useHu = false) {
+        const octave = Math.floor(midi / 12) - 1;
+        const idx = midi % 12;
+        return (useHu ? NOTE_NAMES_HU[idx] : NOTE_NAMES_SHARP[idx]) + octave;
+    }
+
+    function noteNameToMidi(name) {
+        const match = name.match(/^([A-Ga-g])([#b]?)(-?\d+)$/);
+        if (!match) return 60;
+        const baseMap = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+        let semitone = baseMap[match[1].toUpperCase()];
+        if (match[2] === '#') semitone += 1;
+        if (match[2] === 'b') semitone -= 1;
+        const octave = parseInt(match[3], 10);
+        return (octave + 1) * 12 + semitone;
+    }
+
+    function isBlackKey(midi) {
+        const n = midi % 12;
+        return n === 1 || n === 3 || n === 6 || n === 8 || n === 10;
+    }
+
+    // --- WARM GRAND PIANO SYNTHESIZER (WEB AUDIO API) ---
+    class PianoAudioEngine {
+        constructor() {
+            this.ctx = null;
+            this.masterGain = null;
+            this.reverbNode = null;
+            this.activeVoices = new Map();
+        }
+
+        init() {
+            if (this.ctx) {
+                if (this.ctx.state === 'suspended') this.ctx.resume();
+                return;
+            }
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+
+            this.masterGain = this.ctx.createGain();
+            this.masterGain.gain.value = 0.65;
+
+            // Create warm algorithmic impulse response for subtle concert hall reverb
+            this.reverbNode = this.ctx.createConvolver();
+            this.reverbNode.buffer = this._createReverbImpulse(1.6, 2.8);
+
+            const reverbGain = this.ctx.createGain();
+            reverbGain.gain.value = 0.22;
+
+            this.masterGain.connect(this.ctx.destination);
+            this.masterGain.connect(this.reverbNode);
+            this.reverbNode.connect(reverbGain);
+            reverbGain.connect(this.ctx.destination);
+        }
+
+        _createReverbImpulse(duration, decay) {
+            const rate = this.ctx.sampleRate;
+            const length = rate * duration;
+            const impulse = this.ctx.createBuffer(2, length, rate);
+            for (let ch = 0; ch < 2; ch++) {
+                const data = impulse.getChannelData(ch);
+                for (let i = 0; i < length; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, decay);
+                }
+            }
+            return impulse;
+        }
+
+        playNote(midi, velocity = 0.85, autoReleaseSec = null) {
+            this.init();
+            this.stopNote(midi, true);
+
+            const now = this.ctx.currentTime;
+            const freq = midiToFreq(midi);
+
+            // Multi-oscillator additive piano timbre (Fundamental + 2nd + 3rd + soft hammer transient)
+            const noteGain = this.ctx.createGain();
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            // Higher velocity = brighter piano hammer tone
+            filter.frequency.setValueAtTime(Math.min(7500, freq * (3.5 + velocity * 4.5)), now);
+            filter.frequency.exponentialRampToValueAtTime(Math.max(400, freq * 1.8), now + 1.8);
+
+            const osc1 = this.ctx.createOscillator();
+            osc1.type = 'triangle';
+            osc1.frequency.setValueAtTime(freq, now);
+
+            const osc2 = this.ctx.createOscillator();
+            osc2.type = 'sine';
+            osc2.frequency.setValueAtTime(freq * 2, now);
+            const osc2Gain = this.ctx.createGain();
+            osc2Gain.gain.value = 0.28;
+
+            const osc3 = this.ctx.createOscillator();
+            osc3.type = 'sine';
+            osc3.frequency.setValueAtTime(freq * 3, now);
+            const osc3Gain = this.ctx.createGain();
+            osc3Gain.gain.value = 0.11;
+
+            // Piano ADSR Envelope
+            const peakGain = Math.min(0.42, 0.18 + velocity * 0.24);
+            noteGain.gain.setValueAtTime(0.0001, now);
+            noteGain.gain.linearRampToValueAtTime(peakGain, now + 0.012); // Fast hammer attack
+            noteGain.gain.exponentialRampToValueAtTime(peakGain * 0.45, now + 0.35); // Initial decay
+            noteGain.gain.exponentialRampToValueAtTime(0.0008, now + 3.2); // Natural string sustain decay
+
+            osc1.connect(filter);
+            osc2.connect(osc2Gain);
+            osc2Gain.connect(filter);
+            osc3.connect(osc3Gain);
+            osc3Gain.connect(filter);
+
+            filter.connect(noteGain);
+            noteGain.connect(this.masterGain);
+
+            osc1.start(now);
+            osc2.start(now);
+            osc3.start(now);
+
+            const voice = { osc1, osc2, osc3, noteGain };
+            this.activeVoices.set(midi, voice);
+
+            if (autoReleaseSec) {
+                setTimeout(() => this.stopNote(midi), autoReleaseSec * 1000);
+            }
+        }
+
+        stopNote(midi, immediate = false) {
+            const voice = this.activeVoices.get(midi);
+            if (!voice || !this.ctx) return;
+            const now = this.ctx.currentTime;
+            const releaseTime = immediate ? 0.03 : 0.22;
+            try {
+                voice.noteGain.gain.cancelScheduledValues(now);
+                voice.noteGain.gain.setValueAtTime(Math.max(0.001, voice.noteGain.gain.value), now);
+                voice.noteGain.gain.exponentialRampToValueAtTime(0.0001, now + releaseTime);
+                voice.osc1.stop(now + releaseTime + 0.02);
+                voice.osc2.stop(now + releaseTime + 0.02);
+                voice.osc3.stop(now + releaseTime + 0.02);
+            } catch (e) {}
+            this.activeVoices.delete(midi);
+        }
+
+        playMetronomeClick(isDownbeat = false) {
+            this.init();
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(isDownbeat ? 1100 : 800, now);
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.05);
+        }
+    }
+
+    const audioEngine = new PianoAudioEngine();
+
+    // ============================================================================
+    // RICH 10-SONG LIBRARY (WITH RIGHT & LEFT HANDS, FINGERINGS & METADATA)
+    // Event schema: { t: beatStart, d: beatDuration, n: 'C4', h: 'R'|'L', f: fingerNumber }
+    // ============================================================================
+    function buildSongs() {
+        // Helper to expand compact arrays: [beat, dur, noteName, hand, finger]
+        const expand = (arr) => arr.map(([t, d, n, h, f]) => ({
+            t, d, n, midi: noteNameToMidi(n), h, f: f || ''
+        })).sort((a, b) => a.t - b.t);
+
+        return [
+            // 1. Örömóda (Ode to Joy) - Beethoven
+            {
+                id: 'ode-to-joy',
+                title: 'Örömóda (Ode to Joy)',
+                composer: 'Ludwig van Beethoven',
+                category: 'Kezdő',
+                tags: ['Kezdő', 'Klasszikus'],
+                bpm: 108,
+                timeSig: [4, 4],
+                description: 'Beethoven IX. szimfóniájának halhatatlan dallama, gazdag bal kezes kísérettel.',
+                notes: expand([
+                    // Bar 1
+                    [0,1,'E4','R',3], [1,1,'E4','R',3], [2,1,'F4','R',4], [3,1,'G4','R',5],
+                    [0,2,'C3','L',5], [2,2,'G3','L',1],
+                    // Bar 2
+                    [4,1,'G4','R',5], [5,1,'F4','R',4], [6,1,'E4','R',3], [7,1,'D4','R',2],
+                    [4,2,'G3','L',1], [6,2,'G3','L',2],
+                    // Bar 3
+                    [8,1,'C4','R',1], [9,1,'C4','R',1], [10,1,'D4','R',2], [11,1,'E4','R',3],
+                    [8,2,'C3','L',5], [10,2,'E3','L',3],
+                    // Bar 4
+                    [12,1.5,'E4','R',3], [13.5,0.5,'D4','R',2], [14,2,'D4','R',2],
+                    [12,2,'G3','L',1], [14,2,'G3','L',2],
+                    // Bar 5
+                    [16,1,'E4','R',3], [17,1,'E4','R',3], [18,1,'F4','R',4], [19,1,'G4','R',5],
+                    [16,2,'C3','L',5], [18,2,'G3','L',1],
+                    // Bar 6
+                    [20,1,'G4','R',5], [21,1,'F4','R',4], [22,1,'E4','R',3], [23,1,'D4','R',2],
+                    [20,2,'G3','L',1], [22,2,'B3','L',2],
+                    // Bar 7
+                    [24,1,'C4','R',1], [25,1,'C4','R',1], [26,1,'D4','R',2], [27,1,'E4','R',3],
+                    [24,2,'C3','L',5], [26,2,'F3','L',2],
+                    // Bar 8
+                    [28,1.5,'D4','R',2], [29.5,0.5,'C4','R',1], [30,2,'C4','R',1],
+                    [28,2,'G3','L',1], [30,2,'C3','L',5],
+                    // Bar 9 (Bridge)
+                    [32,1,'D4','R',2], [33,1,'D4','R',2], [34,1,'E4','R',3], [35,1,'C4','R',1],
+                    [32,2,'G3','L',2], [34,2,'E3','L',4],
+                    // Bar 10
+                    [36,1,'D4','R',2], [37,0.5,'E4','R',3], [37.5,0.5,'F4','R',4], [38,1,'E4','R',3], [39,1,'C4','R',1],
+                    [36,2,'G3','L',2], [38,2,'C3','L',5],
+                    // Bar 11
+                    [40,1,'D4','R',2], [41,0.5,'E4','R',3], [41.5,0.5,'F4','R',4], [42,1,'E4','R',3], [43,1,'D4','R',2],
+                    [40,2,'G3','L',2], [42,2,'F3','L',3],
+                    // Bar 12
+                    [44,1,'C4','R',1], [45,1,'D4','R',2], [46,2,'G3','R',1],
+                    [44,2,'E3','L',4], [46,2,'G3','L',1],
+                    // Bar 13 (Finale)
+                    [48,1,'E4','R',3], [49,1,'E4','R',3], [50,1,'F4','R',4], [51,1,'G4','R',5],
+                    [48,2,'C3','L',5], [50,2,'G3','L',1],
+                    // Bar 14
+                    [52,1,'G4','R',5], [53,1,'F4','R',4], [54,1,'E4','R',3], [55,1,'D4','R',2],
+                    [52,2,'G3','L',1], [54,2,'B3','L',2],
+                    // Bar 15
+                    [56,1,'C4','R',1], [57,1,'C4','R',1], [58,1,'D4','R',2], [59,1,'E4','R',3],
+                    [56,2,'C3','L',5], [58,2,'F3','L',2],
+                    // Bar 16
+                    [60,1.5,'D4','R',2], [61.5,0.5,'C4','R',1], [62,2,'C4','R',1],
+                    [60,2,'G3','L',1], [62,2,'C3','L',5], [62,2,'G3','L',1]
+                ])
+            },
+
+            // 2. Kis kece lányom (Magyar népdal)
+            {
+                id: 'kis-kece-lanyom',
+                title: 'Kis kece lányom',
+                composer: 'Magyar népdal',
+                category: 'Magyar / Gyerekdal',
+                tags: ['Kezdő', 'Magyar / Gyerekdal'],
+                bpm: 104,
+                timeSig: [4, 4],
+                description: 'Ismert magyar népdal játékos ritmikával és harmonikus kvint-kísérettel.',
+                notes: expand([
+                    // Bar 1
+                    [0,1,'G4','R',5], [1,1,'E4','R',3], [2,1,'G4','R',5], [3,1,'E4','R',3],
+                    [0,2,'C3','L',5], [2,2,'G3','L',1],
+                    // Bar 2
+                    [4,1,'F4','R',4], [5,1,'D4','R',2], [6,2,'C4','R',1],
+                    [4,2,'G3','L',1], [6,2,'C3','L',5],
+                    // Bar 3
+                    [8,1,'G4','R',5], [9,1,'E4','R',3], [10,1,'G4','R',5], [11,1,'E4','R',3],
+                    [8,2,'C3','L',5], [10,2,'G3','L',1],
+                    // Bar 4
+                    [12,1,'F4','R',4], [13,1,'D4','R',2], [14,2,'C4','R',1],
+                    [12,2,'G3','L',1], [14,2,'C3','L',5],
+                    // Bar 5 (Fehér liliomszál...)
+                    [16,1,'D4','R',2], [17,1,'D4','R',2], [18,1,'E4','R',3], [19,1,'F4','R',4],
+                    [16,2,'G3','L',1], [18,2,'D3','L',4],
+                    // Bar 6
+                    [20,1,'E4','R',3], [21,1,'E4','R',3], [22,2,'D4','R',2],
+                    [20,2,'C3','L',5], [22,2,'G3','L',1],
+                    // Bar 7
+                    [24,1,'G4','R',5], [25,1,'E4','R',3], [26,1,'F4','R',4], [27,1,'D4','R',2],
+                    [24,2,'C3','L',5], [26,2,'G3','L',1],
+                    // Bar 8
+                    [28,2,'C4','R',1], [30,2,'C4','R',1],
+                    [28,4,'C3','L',5], [28,4,'G3','L',1]
+                ])
+            },
+
+            // 3. Hull a pelyhes fehér hó
+            {
+                id: 'hull-a-pelyhes',
+                title: 'Hull a pelyhes fehér hó',
+                composer: 'W. A. Mozart / Gyerekdal',
+                category: 'Magyar / Gyerekdal',
+                tags: ['Kezdő', 'Magyar / Gyerekdal'],
+                bpm: 100,
+                timeSig: [4, 4],
+                description: 'Klasszikus téli gyermekdal, tökéletes az első kétkezes koordinációs gyakorlatokhoz.',
+                notes: expand([
+                    // Bar 1
+                    [0,1,'C4','R',1], [1,1,'C4','R',1], [2,1,'G4','R',5], [3,1,'G4','R',5],
+                    [0,2,'C3','L',5], [2,2,'E3','L',3],
+                    // Bar 2
+                    [4,1,'A4','R',5], [5,1,'A4','R',5], [6,2,'G4','R',4],
+                    [4,2,'F3','L',2], [6,2,'E3','L',3],
+                    // Bar 3
+                    [8,1,'F4','R',4], [9,1,'F4','R',4], [10,1,'E4','R',3], [11,1,'E4','R',3],
+                    [8,2,'D3','L',4], [10,2,'C3','L',5],
+                    // Bar 4
+                    [12,1,'D4','R',2], [13,1,'D4','R',2], [14,2,'C4','R',1],
+                    [12,2,'G3','L',1], [14,2,'C3','L',5],
+                    // Bar 5
+                    [16,1,'G4','R',5], [17,1,'G4','R',5], [18,1,'F4','R',4], [19,1,'F4','R',4],
+                    [16,2,'E3','L',3], [18,2,'D3','L',4],
+                    // Bar 6
+                    [20,1,'E4','R',3], [21,1,'E4','R',3], [22,2,'D4','R',2],
+                    [20,2,'C3','L',5], [22,2,'G3','L',1],
+                    // Bar 7
+                    [24,1,'G4','R',5], [25,1,'G4','R',5], [26,1,'F4','R',4], [27,1,'F4','R',4],
+                    [24,2,'E3','L',3], [26,2,'D3','L',4],
+                    // Bar 8
+                    [28,1,'E4','R',3], [29,1,'E4','R',3], [30,2,'D4','R',2],
+                    [28,2,'C3','L',5], [30,2,'G3','L',1],
+                    // Bar 9
+                    [32,1,'C4','R',1], [33,1,'C4','R',1], [34,1,'G4','R',5], [35,1,'G4','R',5],
+                    [32,2,'C3','L',5], [34,2,'E3','L',3],
+                    // Bar 10
+                    [36,1,'A4','R',5], [37,1,'A4','R',5], [38,2,'G4','R',4],
+                    [36,2,'F3','L',2], [38,2,'E3','L',3],
+                    // Bar 11
+                    [40,1,'F4','R',4], [41,1,'F4','R',4], [42,1,'E4','R',3], [43,1,'E4','R',3],
+                    [40,2,'D3','L',4], [42,2,'C3','L',5],
+                    // Bar 12
+                    [44,1,'D4','R',2], [45,1,'D4','R',2], [46,2,'C4','R',1],
+                    [44,2,'G3','L',1], [46,2,'C3','L',5]
+                ])
+            },
+
+            // 4. Für Elise - Beethoven
+            {
+                id: 'fur-elise',
+                title: 'Für Elise',
+                composer: 'Ludwig van Beethoven',
+                category: 'Klasszikus',
+                tags: ['Haladó', 'Klasszikus'],
+                bpm: 112,
+                timeSig: [3, 4],
+                description: 'A világ legismertebb zongoradarabja A-mollban, jellegzetes bal kezes bontott akkordokkal.',
+                notes: expand([
+                    // Pickup
+                    [0,0.5,'E5','R',5], [0.5,0.5,'D#5','R',4],
+                    // Bar 1
+                    [1,0.5,'E5','R',5], [1.5,0.5,'D#5','R',4], [2,0.5,'E5','R',5], [2.5,0.5,'B4','R',2], [3,0.5,'D5','R',4], [3.5,0.5,'C5','R',3],
+                    // Bar 2 (A minor)
+                    [4,1.5,'A4','R',1], [5.5,0.5,'C4','R',1], [6,0.5,'E4','R',2], [6.5,0.5,'A4','R',4],
+                    [4,0.5,'A2','L',5], [4.5,0.5,'E3','L',2], [5,0.5,'A3','L',1],
+                    // Bar 3 (E major)
+                    [7,1.5,'B4','R',5], [8.5,0.5,'E4','R',1], [9,0.5,'G#4','R',2], [9.5,0.5,'B4','R',3],
+                    [7,0.5,'E2','L',5], [7.5,0.5,'E3','L',2], [8,0.5,'G#3','L',1],
+                    // Bar 4 (A minor)
+                    [10,1.5,'C5','R',4], [11.5,0.5,'E4','R',1], [12,0.5,'E5','R',5], [12.5,0.5,'D#5','R',4],
+                    [10,0.5,'A2','L',5], [10.5,0.5,'E3','L',2], [11,0.5,'A3','L',1],
+                    // Bar 5
+                    [13,0.5,'E5','R',5], [13.5,0.5,'D#5','R',4], [14,0.5,'E5','R',5], [14.5,0.5,'B4','R',2], [15,0.5,'D5','R',4], [15.5,0.5,'C5','R',3],
+                    // Bar 6
+                    [16,1.5,'A4','R',1], [17.5,0.5,'C4','R',1], [18,0.5,'E4','R',2], [18.5,0.5,'A4','R',4],
+                    [16,0.5,'A2','L',5], [16.5,0.5,'E3','L',2], [17,0.5,'A3','L',1],
+                    // Bar 7
+                    [19,1.5,'B4','R',5], [20.5,0.5,'E4','R',1], [21,0.5,'C5','R',4], [21.5,0.5,'B4','R',3],
+                    [19,0.5,'E2','L',5], [19.5,0.5,'E3','L',2], [20,0.5,'G#3','L',1],
+                    // Bar 8 (Resolution to A4)
+                    [22,2.5,'A4','R',2],
+                    [22,0.5,'A2','L',5], [22.5,0.5,'E3','L',2], [23,1.5,'A3','L',1]
+                ])
+            },
+
+            // 5. Minuet in G Major - J.S. Bach
+            {
+                id: 'minuet-in-g',
+                title: 'Menüett G-dúrban (BWV Anh. 114)',
+                composer: 'J. S. Bach / Christian Petzold',
+                category: 'Klasszikus',
+                tags: ['Kezdő', 'Klasszikus'],
+                bpm: 116,
+                timeSig: [3, 4],
+                description: 'Elegáns barokk menüett kontrapunktikus bal kézzel és tiszta dallamvezetéssel.',
+                notes: expand([
+                    // Bar 1
+                    [0,1,'D5','R',5], [1,0.5,'G4','R',1], [1.5,0.5,'A4','R',2], [2,0.5,'B4','R',3], [2.5,0.5,'C5','R',4],
+                    [0,2,'G3','L',1], [2,1,'B3','L',2],
+                    // Bar 2
+                    [3,1,'D5','R',5], [4,1,'G4','R',1], [5,1,'G4','R',1],
+                    [3,3,'C4','L',1],
+                    // Bar 3
+                    [6,1,'E5','R',5], [7,0.5,'C5','R',3], [7.5,0.5,'D5','R',4], [8,0.5,'E5','R',5], [8.5,0.5,'F#5','R',4],
+                    [6,3,'B3','L',2],
+                    // Bar 4
+                    [9,1,'G5','R',5], [10,1,'G4','R',1], [11,1,'G4','R',1],
+                    [9,3,'A3','L',3],
+                    // Bar 5
+                    [12,1,'C5','R',4], [13,0.5,'D5','R',5], [13.5,0.5,'C5','R',4], [14,0.5,'B4','R',3], [14.5,0.5,'A4','R',2],
+                    [12,3,'F#3','L',4],
+                    // Bar 6
+                    [15,1,'B4','R',3], [16,0.5,'C5','R',4], [16.5,0.5,'B4','R',3], [17,0.5,'A4','R',2], [17.5,0.5,'G4','R',1],
+                    [15,3,'G3','L',3],
+                    // Bar 7
+                    [18,1,'A4','R',2], [19,0.5,'B4','R',3], [19.5,0.5,'A4','R',2], [20,0.5,'G4','R',1], [20.5,0.5,'F#4','R',2],
+                    [18,2,'C3','L',5], [20,1,'D3','L',4],
+                    // Bar 8
+                    [21,3,'G4','R',2],
+                    [21,3,'G3','L',1]
+                ])
+            },
+
+            // 6. Canon in D - Johann Pachelbel
+            {
+                id: 'canon-in-d',
+                title: 'Kánon D-dúrban (Canon in D)',
+                composer: 'Johann Pachelbel',
+                category: 'Klasszikus',
+                tags: ['Haladó', 'Klasszikus'],
+                bpm: 84,
+                timeSig: [4, 4],
+                description: 'Pachelbel örökzöld barokk mesterműve a híres basszusmenetre építve.',
+                notes: expand([
+                    // Bar 1 (D -> A)
+                    [0,2,'F#5','R',4], [2,2,'E5','R',3],
+                    [0,2,'D3','L',5], [2,2,'A2','L',5],
+                    // Bar 2 (Bm -> F#m)
+                    [4,2,'D5','R',2], [6,2,'C#5','R',2],
+                    [4,2,'B2','L',4], [6,2,'F#2','L',5],
+                    // Bar 3 (G -> D)
+                    [8,2,'B4','R',1], [10,2,'A4','R',1],
+                    [8,2,'G2','L',5], [10,2,'D3','L',3],
+                    // Bar 4 (G -> A)
+                    [12,2,'B4','R',2], [14,2,'C#5','R',3],
+                    [12,2,'G2','L',5], [14,2,'A2','L',4],
+                    // Bar 5 (Flowing variation)
+                    [16,1,'D5','R',4], [17,1,'F#5','R',5], [18,1,'A5','R',5], [19,1,'G5','R',4],
+                    [16,2,'D3','L',5], [18,2,'A2','L',5],
+                    // Bar 6
+                    [20,1,'F#5','R',3], [21,1,'D5','R',2], [22,1,'F#5','R',4], [23,1,'E5','R',3],
+                    [20,2,'B2','L',4], [22,2,'F#2','L',5],
+                    // Bar 7
+                    [24,1,'D5','R',2], [25,1,'B4','R',1], [26,1,'D5','R',3], [27,1,'A4','R',1],
+                    [24,2,'G2','L',5], [26,2,'D3','L',3],
+                    // Bar 8
+                    [28,1,'G4','R',1], [29,1,'B4','R',3], [30,2,'A4','R',2],
+                    [28,2,'G2','L',5], [30,2,'A2','L',4]
+                ])
+            },
+
+            // 7. Holdfény szonáta (Moonlight Sonata - 1. tétel részlet)
+            {
+                id: 'moonlight-sonata',
+                title: 'Holdfény szonáta (Adagio)',
+                composer: 'Ludwig van Beethoven',
+                category: 'Klasszikus',
+                tags: ['Haladó', 'Klasszikus'],
+                bpm: 68,
+                timeSig: [4, 4],
+                description: 'Hipnotikus triolás hullámzás és mély, rezonáló basszusok.',
+                notes: expand([
+                    // Bar 1 (C#m)
+                    [0,0.5,'G#4','R',1], [0.5,0.5,'C#5','R',2], [1,0.5,'E5','R',4],
+                    [1.5,0.5,'G#4','R',1], [2,0.5,'C#5','R',2], [2.5,0.5,'E5','R',4],
+                    [3,0.5,'G#4','R',1], [3.5,0.5,'C#5','R',2],
+                    [0,4,'C#3','L',5],
+                    // Bar 2 (C#m / B)
+                    [4,0.5,'G#4','R',1], [4.5,0.5,'C#5','R',2], [5,0.5,'E5','R',4],
+                    [5.5,0.5,'G#4','R',1], [6,0.5,'C#5','R',2], [6.5,0.5,'E5','R',4],
+                    [7,0.5,'G#4','R',1], [7.5,0.5,'C#5','R',2],
+                    [4,4,'B2','L',5],
+                    // Bar 3 (A major -> F#m)
+                    [8,0.5,'A4','R',1], [8.5,0.5,'C#5','R',2], [9,0.5,'E5','R',4],
+                    [9.5,0.5,'A4','R',1], [10,0.5,'D5','R',3], [10.5,0.5,'F#5','R',5],
+                    [11,0.5,'A4','R',1], [11.5,0.5,'D5','R',3],
+                    [8,2,'A2','L',5], [10,2,'F#2','L',5],
+                    // Bar 4 (G#7 -> C#m)
+                    [12,0.5,'G#4','R',1], [12.5,0.5,'C5','R',2], [13,0.5,'F#5','R',5],
+                    [13.5,0.5,'G#4','R',1], [14,0.5,'C#5','R',2], [14.5,0.5,'E5','R',4],
+                    [15,1,'E5','R',4],
+                    [12,2,'G#2','L',5], [14,2,'C#3','L',4]
+                ])
+            },
+
+            // 8. River Flows in You (Modern Ballada stílusban)
+            {
+                id: 'river-flows',
+                title: 'River Flows (Modern Ballada)',
+                composer: 'Yiruma inspiráció',
+                category: 'Modern / Pop',
+                tags: ['Haladó', 'Modern / Pop'],
+                bpm: 88,
+                timeSig: [4, 4],
+                description: 'Érzelmes, modern neoklasszikus zongoraballada gördülő akkordokkal.',
+                notes: expand([
+                    // Bar 1 (F#m)
+                    [0,0.5,'A5','R',5], [0.5,0.5,'G#5','R',4], [1,0.5,'A5','R',5], [1.5,0.5,'G#5','R',4],
+                    [2,0.5,'A5','R',5], [2.5,0.5,'E5','R',2], [3,0.5,'A5','R',5], [3.5,0.5,'D5','R',1],
+                    [0,1,'F#3','L',5], [1,1,'C#4','L',2], [2,2,'F#4','L',1],
+                    // Bar 2 (D major)
+                    [4,1.5,'A4','R',1], [5.5,0.5,'C#5','R',2], [6,0.5,'A5','R',5], [6.5,0.5,'G#5','R',4], [7,0.5,'A5','R',5], [7.5,0.5,'G#5','R',4],
+                    [4,1,'D3','L',5], [5,1,'A3','L',2], [6,2,'D4','L',1],
+                    // Bar 3 (A major)
+                    [8,0.5,'A5','R',5], [8.5,0.5,'E5','R',2], [9,0.5,'A5','R',5], [9.5,0.5,'D5','R',1], [10,2,'C#5','R',2],
+                    [8,1,'A2','L',5], [9,1,'E3','L',2], [10,2,'A3','L',1],
+                    // Bar 4 (E major)
+                    [12,0.5,'C#5','R',2], [12.5,0.5,'D5','R',3], [13,0.5,'E5','R',4], [13.5,0.5,'C#5','R',2], [14,2,'B4','R',1],
+                    [12,1,'E3','L',5], [13,1,'B3','L',2], [14,2,'E4','L',1]
+                ])
+            },
+
+            // 9. Greensleeves (Angol reneszánsz ballada)
+            {
+                id: 'greensleeves',
+                title: 'Greensleeves',
+                composer: 'Tradicionális angol dallam',
+                category: 'Klasszikus',
+                tags: ['Kezdő', 'Klasszikus'],
+                bpm: 96,
+                timeSig: [3, 4],
+                description: 'Középkori/reneszánsz hangulatú, lírai 3/4-es ballada A-mollban.',
+                notes: expand([
+                    // Pickup
+                    [0,1,'A4','R',1],
+                    // Bar 1
+                    [1,2,'C5','R',2], [3,1,'D5','R',3],
+                    [1,3,'A3','L',5],
+                    // Bar 2
+                    [4,1.5,'E5','R',4], [5.5,0.5,'F5','R',5], [6,1,'E5','R',4],
+                    [4,3,'C4','L',3],
+                    // Bar 3
+                    [7,2,'D5','R',3], [9,1,'B4','R',2],
+                    [7,3,'G3','L',5],
+                    // Bar 4
+                    [10,1.5,'G4','R',1], [11.5,0.5,'A4','R',2], [12,1,'B4','R',3],
+                    [10,3,'G3','L',5],
+                    // Bar 5
+                    [13,2,'C5','R',4], [15,1,'A4','R',2],
+                    [13,3,'A3','L',4],
+                    // Bar 6
+                    [16,1.5,'A4','R',2], [17.5,0.5,'G#4','R',1], [18,1,'A4','R',2],
+                    [16,3,'E3','L',5],
+                    // Bar 7
+                    [19,2,'B4','R',3], [21,1,'G#4','R',1],
+                    [19,3,'E3','L',5],
+                    // Bar 8
+                    [22,3,'A4','R',2],
+                    [22,3,'A3','L',4]
+                ])
+            },
+
+            // 10. Sunset Horizon (Pop Akkordprogresszió - C - G - Am - F)
+            {
+                id: 'sunset-horizon',
+                title: 'Sunset Horizon (Pop Grooves)',
+                composer: 'Zongora Mentor Stúdió',
+                category: 'Modern / Pop',
+                tags: ['Kezdő', 'Modern / Pop'],
+                bpm: 105,
+                timeSig: [4, 4],
+                description: 'Modern popzenei akkordmenet (I–V–vi–IV) szinkópás jobb kezes dallammal.',
+                notes: expand([
+                    // Bar 1 (C major)
+                    [0,1,'E5','R',3], [1,0.5,'D5','R',2], [1.5,1,'C5','R',1], [2.5,0.5,'D5','R',2], [3,1,'E5','R',3],
+                    [0,2,'C3','L',5], [2,2,'G3','L',1],
+                    // Bar 2 (G major)
+                    [4,1,'D5','R',3], [5,0.5,'C5','R',2], [5.5,1,'B4','R',1], [6.5,0.5,'C5','R',2], [7,1,'D5','R',3],
+                    [4,2,'G2','L',5], [6,2,'D3','L',1],
+                    // Bar 3 (A minor)
+                    [8,1,'C5','R',3], [9,0.5,'B4','R',2], [9.5,1,'A4','R',1], [10.5,0.5,'B4','R',2], [11,1,'C5','R',3],
+                    [8,2,'A2','L',5], [10,2,'E3','L',1],
+                    // Bar 4 (F major -> C)
+                    [12,1.5,'A4','R',1], [13.5,0.5,'B4','R',2], [14,2,'C5','R',3],
+                    [12,2,'F2','L',5], [14,2,'C3','L',1]
+                ])
+            }
+        ];
+    }
+
+    const SONGS = buildSongs();
+
+    // ============================================================================
+    // APPLICATION STATE
+    // ============================================================================
+    const state = {
+        currentSong: SONGS[0],
+        isPlaying: false,
+        practiceMode: 'wait', // 'wait' | 'listen'
+        handMode: 'both',     // 'both' | 'right' | 'left'
+        viewMode: 'hybrid',   // 'hybrid' | 'sheet'
+        tempoPercent: 100,
+        metronomeOn: false,
+        loopEnabled: false,
+        loopStartBar: 1,
+        loopEndBar: 4,
+        showKbHints: true,
+        pcOctave: 4,
+
+        // Playback & Practice tracking
+        currentBeat: -1.5,    // Starts with 1.5 beats lead-in
+        lastBeatInt: -2,
+        waitingAtBeat: null,
+        requiredMidis: new Set(),
+        satisfiedMidis: new Set(),
+        pressedMidis: new Set(),
+        userPressedMidis: new Set(),
+        lastFrameTime: null,
+
+        // Score metrics
+        totalTargetNotes: 0,
+        hitNotesCount: 0,
+        mistakeCount: 0
+    };
+
+    // ============================================================================
+    // INTERACTIVE PIANO KEYBOARD (C3 = 48 to C6 = 84)
+    // ============================================================================
+    const START_MIDI = 48; // C3
+    const END_MIDI = 84;   // C6
+    const keyElements = new Map();
+
+    // PC Keyboard mapping relative to state.pcOctave
+    const PC_WHITE_KEYS = ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', ';'];
+    const PC_WHITE_OFFSETS = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16];
+    const PC_BLACK_KEYS = ['w', 'e', 't', 'y', 'u', 'o', 'p'];
+    const PC_BLACK_OFFSETS = [1, 3, 6, 8, 10, 13, 15];
+
+    function getPcKeyMap() {
+        const baseMidi = (state.pcOctave + 1) * 12;
+        const map = new Map();
+        PC_WHITE_KEYS.forEach((k, i) => map.set(k, baseMidi + PC_WHITE_OFFSETS[i]));
+        PC_BLACK_KEYS.forEach((k, i) => map.set(k, baseMidi + PC_BLACK_OFFSETS[i]));
+        return map;
+    }
+
+    function buildPianoKeyboard() {
+        const container = document.getElementById('piano-keyboard');
+        container.innerHTML = '';
+        keyElements.clear();
+
+        // Count white keys for responsive percentage positioning
+        const whiteMidis = [];
+        for (let m = START_MIDI; m <= END_MIDI; m++) {
+            if (!isBlackKey(m)) whiteMidis.push(m);
+        }
+        const whiteWidthPct = 100 / whiteMidis.length;
+        const blackWidthPct = whiteWidthPct * 0.62;
+
+        const pcMap = getPcKeyMap();
+        const midiToPcChar = new Map();
+        pcMap.forEach((m, ch) => midiToPcChar.set(m, ch.toUpperCase()));
+
+        // Create White Keys
+        whiteMidis.forEach((midi, idx) => {
+            const key = document.createElement('div');
+            key.className = 'white-key h-full flex flex-col justify-end items-center pb-2 select-none';
+            key.style.width = `${whiteWidthPct}%`;
+            key.dataset.midi = midi;
+
+            const pcChar = midiToPcChar.get(midi);
+            const noteLabel = midiToNoteName(midi);
+
+            key.innerHTML = `
+                ${state.showKbHints && pcChar ? `<span class="text-[10px] font-mono font-bold px-1 rounded bg-slate-200 text-slate-700 mb-1 shadow-sm">${pcChar}</span>` : ''}
+                <span class="text-[10px] sm:text-xs font-semibold ${midi % 12 === 0 ? 'text-sky-600 font-extrabold' : 'text-slate-500'}">${noteLabel}</span>
+            `;
+
+            attachKeyPointerEvents(key, midi);
+            container.appendChild(key);
+            keyElements.set(midi, key);
+        });
+
+        // Create Black Keys positioned between white keys
+        let whiteIndex = 0;
+        for (let m = START_MIDI; m <= END_MIDI; m++) {
+            if (!isBlackKey(m)) {
+                whiteIndex++;
+            } else {
+                const key = document.createElement('div');
+                key.className = 'black-key h-[60%] flex flex-col justify-end items-center pb-1.5 select-none';
+                key.style.width = `${blackWidthPct}%`;
+                key.style.left = `calc(${whiteIndex * whiteWidthPct}% - ${blackWidthPct / 2}%)`;
+                key.dataset.midi = m;
+
+                const pcChar = midiToPcChar.get(m);
+                key.innerHTML = `
+                    ${state.showKbHints && pcChar ? `<span class="text-[9px] font-mono font-bold px-1 rounded bg-slate-700 text-amber-300 mb-0.5">${pcChar}</span>` : ''}
+                `;
+
+                attachKeyPointerEvents(key, m);
+                container.appendChild(key);
+                keyElements.set(m, key);
+            }
+        }
+    }
+
+    let isPointerDown = false;
+    window.addEventListener('pointerup', () => {
+        isPointerDown = false;
+        // Release mouse/touch pressed notes
+        state.userPressedMidis.forEach(m => handleUserNoteOff(m));
+    });
+
+    function attachKeyPointerEvents(el, midi) {
+        el.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            isPointerDown = true;
+            handleUserNoteOn(midi, 0.85);
+        });
+        el.addEventListener('pointerenter', () => {
+            if (isPointerDown) {
+                handleUserNoteOn(midi, 0.78);
+            }
+        });
+        el.addEventListener('pointerleave', () => {
+            if (isPointerDown) {
+                handleUserNoteOff(midi);
+            }
+        });
+    }
+
+    // ============================================================================
+    // USER NOTE INPUT HANDLER (MOUSE, TOUCH, PC KEYBOARD, WEB MIDI)
+    // ============================================================================
+    function handleUserNoteOn(midi, velocity = 0.85) {
+        audioEngine.playNote(midi, velocity);
+        state.userPressedMidis.add(midi);
+
+        const el = keyElements.get(midi);
+        if (el) el.classList.add('active-user', 'active');
+
+        // Check if this note satisfies Wait Mode
+        if (state.practiceMode === 'wait' && state.requiredMidis.size > 0) {
+            if (state.requiredMidis.has(midi)) {
+                if (!state.satisfiedMidis.has(midi)) {
+                    state.satisfiedMidis.add(midi);
+                    state.hitNotesCount++;
+                }
+                // Check if ALL required notes at the current chord/step are satisfied
+                let allSatisfied = true;
+                state.requiredMidis.forEach(req => {
+                    if (!state.satisfiedMidis.has(req)) allSatisfied = false;
+                });
+
+                if (allSatisfied) {
+                    // Advance past the wait point!
+                    state.waitingAtBeat = null;
+                    state.requiredMidis.clear();
+                    state.satisfiedMidis.clear();
+                    state.currentBeat += 0.06; // Nudge forward cleanly
+                    if (!state.isPlaying) {
+                        state.isPlaying = true;
+                        updatePlayButtonUI();
+                    }
+                    updateAccuracyUI();
+                }
+            } else {
+                // Wrong note pressed while waiting
+                state.mistakeCount++;
+                updateAccuracyUI();
+            }
+        }
+    }
+
+    function handleUserNoteOff(midi) {
+        audioEngine.stopNote(midi);
+        state.userPressedMidis.delete(midi);
+        const el = keyElements.get(midi);
+        if (el) el.classList.remove('active-user', 'active');
+    }
+
+    // PC Keyboard Listeners
+    const activePcKeys = new Set();
+    window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT') return;
+        if (e.code === 'Space') {
+            e.preventDefault();
+            togglePlayPause();
+            return;
+        }
+        const key = e.key.toLowerCase();
+        if (activePcKeys.has(key)) return;
+        const pcMap = getPcKeyMap();
+        if (pcMap.has(key)) {
+            activePcKeys.add(key);
+            handleUserNoteOn(pcMap.get(key), 0.85);
+        }
+    });
+
+    window.addEventListener('keyup', (e) => {
+        const key = e.key.toLowerCase();
+        if (activePcKeys.has(key)) {
+            activePcKeys.delete(key);
+            const pcMap = getPcKeyMap();
+            if (pcMap.has(key)) {
+                handleUserNoteOff(pcMap.get(key));
+            }
+        }
+    });
+
+    // ============================================================================
+    // WEB MIDI API INTEGRATION
+    // ============================================================================
+    function initWebMIDI() {
+        const dot = document.getElementById('midi-dot');
+        const text = document.getElementById('midi-text');
+
+        if (!navigator.requestMIDIAccess) {
+            text.textContent = 'MIDI nem támogatott';
+            return;
+        }
+
+        navigator.requestMIDIAccess().then((midiAccess) => {
+            const updateDevices = () => {
+                const inputs = Array.from(midiAccess.inputs.values());
+                if (inputs.length > 0) {
+                    dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]';
+                    text.textContent = `MIDI csatlakoztatva (${inputs[0].name.slice(0, 18)})`;
+                    text.classList.replace('text-slate-400', 'text-emerald-300');
+                    inputs.forEach(input => {
+                        input.onmidimessage = onMIDIMessage;
+                    });
+                } else {
+                    dot.className = 'w-2 h-2 rounded-full bg-slate-500';
+                    text.textContent = 'Nincs MIDI eszköz';
+                    text.classList.replace('text-emerald-300', 'text-slate-400');
+                }
+            };
+
+            updateDevices();
+            midiAccess.onstatechange = updateDevices;
+        }).catch(() => {
+            text.textContent = 'MIDI hozzáférés tiltva';
+        });
+    }
+
+    function onMIDIMessage(event) {
+        const [status, midi, velocity] = event.data;
+        const command = status & 0xf0;
+        if (command === 144 && velocity > 0) {
+            handleUserNoteOn(midi, velocity / 127);
+        } else if (command === 128 || (command === 144 && velocity === 0)) {
+            handleUserNoteOff(midi);
+        }
+    }
+
+    // ============================================================================
+    // SONG MANAGEMENT & PRACTICE ENGINE
+    // ============================================================================
+    function getFilteredSongNotes() {
+        return state.currentSong.notes.filter(n => {
+            if (state.handMode === 'right') return n.h === 'R';
+            if (state.handMode === 'left') return n.h === 'L';
+            return true;
+        });
+    }
+
+    function getSongTotalBeats() {
+        const notes = state.currentSong.notes;
+        if (!notes.length) return 16;
+        return Math.max(...notes.map(n => n.t + n.d));
+    }
+
+    function loadSong(songId, autoStart = false) {
+        const song = SONGS.find(s => s.id === songId) || SONGS[0];
+        state.currentSong = song;
+        state.currentBeat = -1.5;
+        state.lastBeatInt = -2;
+        state.waitingAtBeat = null;
+        state.requiredMidis.clear();
+        state.satisfiedMidis.clear();
+        state.hitNotesCount = 0;
+        state.mistakeCount = 0;
+        state.totalTargetNotes = getFilteredSongNotes().length;
+
+        // Reset Loop bounds safely
+        const beatsPerBar = song.timeSig[0];
+        const totalBars = Math.ceil(getSongTotalBeats() / beatsPerBar);
+        state.loopStartBar = 1;
+        state.loopEndBar = Math.min(4, totalBars);
+        document.getElementById('loop-start-bar').value = state.loopStartBar;
+        document.getElementById('loop-end-bar').value = state.loopEndBar;
+        document.getElementById('loop-end-bar').max = totalBars;
+
+        // Update UI labels
+        document.getElementById('header-song-subtitle').textContent = `${song.title} — ${song.composer}`;
+        document.getElementById('overlay-song-title').textContent = song.title;
+        document.getElementById('overlay-song-badge').textContent = song.category;
+
+        clearAllKeyHighlights();
+        updateAccuracyUI();
+
+        state.isPlaying = autoStart;
+        updatePlayButtonUI();
+    }
+
+    function clearAllKeyHighlights() {
+        keyElements.forEach(el => {
+            el.classList.remove('target-rh', 'target-lh', 'target-both');
+        });
+    }
+
+    function updateAccuracyUI() {
+        const totalAttempts = state.hitNotesCount + state.mistakeCount;
+        const acc = totalAttempts === 0 ? 100 : Math.max(0, Math.round((state.hitNotesCount / totalAttempts) * 100));
+        document.getElementById('live-accuracy').textContent = `${acc}%`;
+
+        const totalBeats = getSongTotalBeats();
+        const prog = Math.min(100, Math.max(0, Math.round((state.currentBeat / totalBeats) * 100)));
+        document.getElementById('live-progress').textContent = `${prog}%`;
+    }
+
+    function updatePlayButtonUI() {
+        const icon = document.getElementById('play-icon');
+        const label = document.getElementById('play-label');
+        if (state.isPlaying) {
+            icon.className = 'fa-solid fa-pause';
+            label.textContent = 'Szünet';
+        } else {
+            icon.className = 'fa-solid fa-play';
+            label.textContent = 'Indítás';
+        }
+    }
+
+    function togglePlayPause() {
+        audioEngine.init();
+        if (state.currentBeat >= getSongTotalBeats()) {
+            loadSong(state.currentSong.id, true);
+            return;
+        }
+        state.isPlaying = !state.isPlaying;
+        state.lastFrameTime = performance.now();
+        updatePlayButtonUI();
+    }
+
+    // ============================================================================
+    // DUAL-STAFF SHEET MUSIC + PIANO ROLL VISUALIZER (CANVAS)
+    // ============================================================================
+    const canvas = document.getElementById('sheet-canvas');
+    const ctx = canvas.getContext('2d');
+
+    function resizeCanvas() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    // Diatonic step calculation for treble and bass clefs
+    const DIATONIC_MAP = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6]; // C D E F G A B
+    function midiToDiatonicStep(midi) {
+        const octave = Math.floor(midi / 12) - 1;
+        return octave * 7 + DIATONIC_MAP[midi % 12];
+    }
+
+    function renderVisualizer(now) {
+        if (!state.lastFrameTime) state.lastFrameTime = now;
+        const dt = Math.min(0.08, (now - state.lastFrameTime) / 1000);
+        state.lastFrameTime = now;
+
+        const song = state.currentSong;
+        const activeNotes = getFilteredSongNotes();
+        const beatsPerSec = (song.bpm * (state.tempoPercent / 100)) / 60;
+        const beatsPerBar = song.timeSig[0];
+
+        // --- UPDATE PLAYBACK & WAIT MODE LOGIC ---
+        if (state.isPlaying) {
+            // Check Loop boundaries
+            if (state.loopEnabled) {
+                const loopStartBeat = (state.loopStartBar - 1) * beatsPerBar;
+                const loopEndBeat = state.loopEndBar * beatsPerBar;
+                if (state.currentBeat < loopStartBeat) {
+                    state.currentBeat = loopStartBeat;
+                }
+                if (state.currentBeat >= loopEndBeat) {
+                    state.currentBeat = loopStartBeat;
+                    state.waitingAtBeat = null;
+                    state.requiredMidis.clear();
+                    state.satisfiedMidis.clear();
+                }
+            }
+
+            if (state.practiceMode === 'wait') {
+                // Find the next unplayed chord/note cluster
+                const nextNote = activeNotes.find(n => n.t >= state.currentBeat - 0.02);
+                if (nextNote && state.currentBeat >= nextNote.t) {
+                    // Lock playhead precisely at note onset
+                    state.currentBeat = nextNote.t;
+                    state.waitingAtBeat = nextNote.t;
+
+                    // Gather all simultaneous notes at this beat (within 0.05 tolerance)
+                    state.requiredMidis.clear();
+                    activeNotes.forEach(n => {
+                        if (Math.abs(n.t - nextNote.t) < 0.05) {
+                            state.requiredMidis.add(n.midi);
+                        }
+                    });
+
+                    // Also auto-play the OTHER hand softly if practicing single hand!
+                    if (state.handMode !== 'both') {
+                        song.notes.forEach(n => {
+                            if (Math.abs(n.t - nextNote.t) < 0.05 && n.h !== (state.handMode === 'right' ? 'R' : 'L')) {
+                                if (!n._autoPlayedAt || n._autoPlayedAt !== nextNote.t) {
+                                    n._autoPlayedAt = nextNote.t;
+                                    audioEngine.playNote(n.midi, 0.45, (n.d / beatsPerSec) * 0.9);
+                                }
+                            }
+                        });
+                    }
+                } else {
+                    state.currentBeat += beatsPerSec * dt;
+                }
+            } else {
+                // LISTEN (AUTO-PLAY) MODE
+                const prevBeat = state.currentBeat;
+                state.currentBeat += beatsPerSec * dt;
+
+                song.notes.forEach(n => {
+                    if (n.t > prevBeat && n.t <= state.currentBeat) {
+                        const isSelectedHand = state.handMode === 'both' ||
+                            (state.handMode === 'right' && n.h === 'R') ||
+                            (state.handMode === 'left' && n.h === 'L');
+                        const vel = isSelectedHand ? 0.82 : 0.42;
+                        audioEngine.playNote(n.midi, vel, (n.d / beatsPerSec) * 0.92);
+                        if (isSelectedHand) state.hitNotesCount++;
+                    }
+                });
+            }
+
+            // Metronome tick on integer beats
+            const currentBeatInt = Math.floor(state.currentBeat);
+            if (currentBeatInt > state.lastBeatInt && currentBeatInt >= 0) {
+                state.lastBeatInt = currentBeatInt;
+                if (state.metronomeOn) {
+                    audioEngine.playMetronomeClick(currentBeatInt % beatsPerBar === 0);
+                }
+            }
+
+            // Check Song End
+            const totalBeats = getSongTotalBeats();
+            if (state.currentBeat >= totalBeats + 0.5 && !state.loopEnabled) {
+                state.isPlaying = false;
+                updatePlayButtonUI();
+                showCompletionModal();
+            }
+
+            updateAccuracyUI();
+        }
+
+        // --- UPDATE KEYBOARD TARGET HIGHLIGHTS & PROMPT TEXT ---
+        clearAllKeyHighlights();
+        const promptTextEl = document.getElementById('wait-prompt-text');
+
+        if (state.practiceMode === 'wait' && state.requiredMidis.size > 0) {
+            const noteNames = [];
+            state.requiredMidis.forEach(m => {
+                const el = keyElements.get(m);
+                const noteObj = activeNotes.find(n => Math.abs(n.t - state.waitingAtBeat) < 0.05 && n.midi === m);
+                if (el && !state.satisfiedMidis.has(m)) {
+                    el.classList.add(noteObj && noteObj.h === 'L' ? 'target-lh' : 'target-rh');
+                }
+                noteNames.push(`${midiToNoteName(m)}${noteObj && noteObj.f ? ` (${noteObj.f}. ujj)` : ''}`);
+            });
+            promptTextEl.textContent = `Üsd le: ${noteNames.join(' + ')}`;
+        } else if (state.isPlaying) {
+            // Highlight currently sounding notes in Listen mode or between beats
+            const currentActive = activeNotes.filter(n => state.currentBeat >= n.t && state.currentBeat < n.t + n.d);
+            currentActive.forEach(n => {
+                const el = keyElements.get(n.midi);
+                if (el) el.classList.add(n.h === 'L' ? 'target-lh' : 'target-rh');
+            });
+            promptTextEl.textContent = state.practiceMode === 'listen' ? 'Automatikus lejátszás...' : 'Kövesd a kottát...';
+        } else {
+            // Preview first note before starting
+            const firstNote = activeNotes[0];
+            if (firstNote) {
+                const el = keyElements.get(firstNote.midi);
+                if (el) el.classList.add(firstNote.h === 'L' ? 'target-lh' : 'target-rh');
+                promptTextEl.textContent = `Kezdő hang: ${midiToNoteName(firstNote.midi)} — Nyomd meg a billentyűt vagy az Indítást!`;
+            }
+        }
+
+        // --- DRAW CANVAS ---
+        const W = canvas.width / (window.devicePixelRatio || 1);
+        const H = canvas.height / (window.devicePixelRatio || 1);
+
+        ctx.clearRect(0, 0, W, H);
+
+        // Background subtle grid
+        const playheadX = Math.max(115, W * 0.22);
+        const pxPerBeat = Math.max(68, Math.min(115, W / 9.5));
+
+        // Draw Loop Zone Shading
+        if (state.loopEnabled) {
+            const lx1 = playheadX + ((state.loopStartBar - 1) * beatsPerBar - state.currentBeat) * pxPerBeat;
+            const lx2 = playheadX + (state.loopEndBar * beatsPerBar - state.currentBeat) * pxPerBeat;
+            ctx.fillStyle = 'rgba(251, 191, 36, 0.06)';
+            ctx.fillRect(lx1, 0, lx2 - lx1, H);
+        }
+
+        // Staff geometry (Grand Staff: Treble + Bass)
+        const showPianoRoll = state.viewMode === 'hybrid';
+        const staffAreaH = showPianoRoll ? H * 0.66 : H * 0.88;
+        const lineGap = Math.max(8, Math.min(12, staffAreaH / 16));
+
+        const trebleBottomY = staffAreaH * 0.44; // E4 line
+        const bassTopY = trebleBottomY + lineGap * 3.2; // A3 line
+
+        // Draw Staff Lines (5 lines Treble, 5 lines Bass)
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.26)';
+        ctx.lineWidth = 1;
+
+        for (let i = 0; i < 5; i++) {
+            const yT = trebleBottomY - i * lineGap;
+            ctx.beginPath();
+            ctx.moveTo(20, yT);
+            ctx.lineTo(W - 16, yT);
+            ctx.stroke();
+
+            const yB = bassTopY + i * lineGap;
+            ctx.beginPath();
+            ctx.moveTo(20, yB);
+            ctx.lineTo(W - 16, yB);
+            ctx.stroke();
+        }
+
+        // Grand Staff Left Brace & Clef Symbols
+        ctx.strokeStyle = 'rgba(226, 232, 240, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(24, trebleBottomY - 4 * lineGap);
+        ctx.lineTo(24, bassTopY + 4 * lineGap);
+        ctx.stroke();
+
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = `${lineGap * 4.2}px serif`;
+        ctx.fillText('𝄞', 30, trebleBottomY - lineGap * 0.5);
+
+        ctx.fillStyle = '#fb923c';
+        ctx.font = `${lineGap * 3.4}px serif`;
+        ctx.fillText('𝄢', 32, bassTopY + lineGap * 3.1);
+
+        // Draw Measure Barlines & Beat Ticks
+        const totalBeats = getSongTotalBeats() + 4;
+        for (let b = 0; b <= totalBeats; b++) {
+            const x = playheadX + (b - state.currentBeat) * pxPerBeat;
+            if (x < 75 || x > W) continue;
+
+            const isBar = b % beatsPerBar === 0;
+            ctx.strokeStyle = isBar ? 'rgba(226, 232, 240, 0.35)' : 'rgba(148, 163, 184, 0.08)';
+            ctx.lineWidth = isBar ? 1.5 : 1;
+            ctx.beginPath();
+            ctx.moveTo(x, trebleBottomY - 4 * lineGap);
+            ctx.lineTo(x, bassTopY + 4 * lineGap);
+            ctx.stroke();
+
+            if (isBar) {
+                ctx.fillStyle = 'rgba(148, 163, 184, 0.6)';
+                ctx.font = '600 10px JetBrains Mono, monospace';
+                ctx.fillText(`${Math.floor(b / beatsPerBar) + 1}`, x + 4, trebleBottomY - 4 * lineGap - 6);
+            }
+        }
+
+        // Helper to compute Y coordinate on Grand Staff for any MIDI note
+        // E4 (midi 64, diatonic step 30) = trebleBottomY
+        // A3 (midi 57, diatonic step 26) = bassTopY
+        const E4_STEP = midiToDiatonicStep(64);
+        const A3_STEP = midiToDiatonicStep(57);
+
+        function getStaffY(midi, hand) {
+            const step = midiToDiatonicStep(midi);
+            if (hand === 'R') {
+                return trebleBottomY - (step - E4_STEP) * (lineGap / 2);
+            } else {
+                return bassTopY + (A3_STEP - step) * (lineGap / 2);
+            }
+        }
+
+        // --- DRAW NOTES ON GRAND STAFF ---
+        song.notes.forEach(n => {
+            const x = playheadX + (n.t - state.currentBeat) * pxPerBeat;
+            const noteW = Math.max(14, n.d * pxPerBeat - 4);
+            if (x + noteW < 75 || x > W + 30) return;
+
+            const isSelectedHand = state.handMode === 'both' ||
+                (state.handMode === 'right' && n.h === 'R') ||
+                (state.handMode === 'left' && n.h === 'L');
+
+            const y = getStaffY(n.midi, n.h);
+            const isCurrent = Math.abs(n.t - state.currentBeat) < 0.08 || (state.currentBeat >= n.t && state.currentBeat < n.t + n.d);
+            const isPast = n.t + n.d < state.currentBeat;
+
+            // Ledger lines (e.g. Middle C4)
+            ctx.strokeStyle = 'rgba(203, 213, 225, 0.5)';
+            ctx.lineWidth = 1.2;
+            if (n.h === 'R' && n.midi <= 60) {
+                for (let ly = trebleBottomY + lineGap; ly <= y + 1; ly += lineGap) {
+                    ctx.beginPath();
+                    ctx.moveTo(x - 10, ly);
+                    ctx.lineTo(x + 10, ly);
+                    ctx.stroke();
+                }
+            } else if (n.h === 'L' && n.midi >= 60) {
+                for (let ly = bassTopY - lineGap; ly >= y - 1; ly -= lineGap) {
+                    ctx.beginPath();
+                    ctx.moveTo(x - 10, ly);
+                    ctx.lineTo(x + 10, ly);
+                    ctx.stroke();
+                }
+            }
+
+            // Colors
+            let primaryColor = n.h === 'R' ? '#38bdf8' : '#fb923c';
+            if (!isSelectedHand) primaryColor = 'rgba(148, 163, 184, 0.25)';
+            else if (isCurrent) primaryColor = '#34d399';
+            else if (isPast) primaryColor = n.h === 'R' ? 'rgba(56, 189, 248, 0.45)' : 'rgba(251, 146, 60, 0.45)';
+
+            // Duration tail bar behind notehead
+            ctx.fillStyle = isSelectedHand
+                ? (n.h === 'R' ? 'rgba(56, 189, 248, 0.16)' : 'rgba(251, 146, 60, 0.16)')
+                : 'rgba(148, 163, 184, 0.06)';
+            ctx.beginPath();
+            ctx.roundRect(x, y - lineGap * 0.36, noteW, lineGap * 0.72, 4);
+            ctx.fill();
+
+            // Note stem
+            if (isSelectedHand) {
+                ctx.strokeStyle = primaryColor;
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                if (n.h === 'R') {
+                    ctx.moveTo(x + 5.5, y);
+                    ctx.lineTo(x + 5.5, y - lineGap * 2.5);
+                } else {
+                    ctx.moveTo(x - 5.5, y);
+                    ctx.lineTo(x - 5.5, y + lineGap * 2.5);
+                }
+                ctx.stroke();
+            }
+
+            // Notehead oval
+            ctx.fillStyle = primaryColor;
+            ctx.beginPath();
+            ctx.ellipse(x, y, lineGap * 0.62, lineGap * 0.44, -0.25, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Sharp/Flat accidental symbol
+            if (n.n.includes('#') && isSelectedHand) {
+                ctx.fillStyle = '#f8fafc';
+                ctx.font = 'bold 11px Inter, sans-serif';
+                ctx.fillText('♯', x - 14, y + 4);
+            }
+
+            // Fingering Number + Note Label badge
+            if (isSelectedHand && !isPast) {
+                ctx.fillStyle = isCurrent ? '#ffffff' : 'rgba(241, 245, 249, 0.85)';
+                ctx.font = '700 10px Inter, sans-serif';
+                const labelY = n.h === 'R' ? y - lineGap * 2.8 : y + lineGap * 3.4;
+                if (n.f) {
+                    ctx.fillText(`${n.f}`, x - 3, labelY);
+                }
+            }
+        });
+
+        // --- DRAW PIANO ROLL STRIP AT BOTTOM OF CANVAS (HYBRID VIEW) ---
+        if (showPianoRoll) {
+            const rollTop = staffAreaH + 8;
+            const rollH = H - rollTop - 6;
+
+            ctx.fillStyle = 'rgba(7, 9, 14, 0.75)';
+            ctx.fillRect(0, rollTop, W, rollH);
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+            ctx.beginPath();
+            ctx.moveTo(0, rollTop);
+            ctx.lineTo(W, rollTop);
+            ctx.stroke();
+
+            song.notes.forEach(n => {
+                const x = playheadX + (n.t - state.currentBeat) * pxPerBeat;
+                const w = Math.max(8, n.d * pxPerBeat - 3);
+                if (x + w < 0 || x > W) return;
+
+                const isSelectedHand = state.handMode === 'both' ||
+                    (state.handMode === 'right' && n.h === 'R') ||
+                    (state.handMode === 'left' && n.h === 'L');
+
+                // Map MIDI 48..84 vertically into rollH
+                const normY = 1 - Math.max(0, Math.min(1, (n.midi - START_MIDI) / (END_MIDI - START_MIDI)));
+                const y = rollTop + 4 + normY * (rollH - 14);
+
+                ctx.fillStyle = !isSelectedHand
+                    ? 'rgba(148, 163, 184, 0.18)'
+                    : (n.h === 'R' ? '#38bdf8' : '#fb923c');
+
+                ctx.beginPath();
+                ctx.roundRect(x, y, w, 7, 3.5);
+                ctx.fill();
+
+                if (isSelectedHand && w > 24) {
+                    ctx.fillStyle = '#07090e';
+                    ctx.font = '800 8px Inter, sans-serif';
+                    ctx.fillText(midiToNoteName(n.midi), x + 4, y + 6);
+                }
+            });
+        }
+
+        // --- DRAW PLAYHEAD CURSOR LINE ---
+        const grad = ctx.createLinearGradient(0, 0, 0, H);
+        grad.addColorStop(0, 'rgba(56, 189, 248, 0.1)');
+        grad.addColorStop(0.5, 'rgba(52, 211, 153, 0.95)');
+        grad.addColorStop(1, 'rgba(56, 189, 248, 0.2)');
+
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(playheadX, 6);
+        ctx.lineTo(playheadX, H - 4);
+        ctx.stroke();
+
+        // Playhead top diamond indicator
+        ctx.fillStyle = '#34d399';
+        ctx.beginPath();
+        ctx.moveTo(playheadX, 14);
+        ctx.lineTo(playheadX - 6, 6);
+        ctx.lineTo(playheadX + 6, 6);
+        ctx.closePath();
+        ctx.fill();
+
+        requestAnimationFrame(renderVisualizer);
+    }
+
+    // ============================================================================
+    // SONG LIBRARY MODAL & UI BINDINGS
+    // ============================================================================
+    let activeCategory = 'all';
+    let searchQuery = '';
+
+    function renderSongLibrary() {
+        const grid = document.getElementById('song-grid');
+        grid.innerHTML = '';
+
+        const filtered = SONGS.filter(s => {
+            const matchCat = activeCategory === 'all' || s.tags.includes(activeCategory) || s.category === activeCategory;
+            const q = searchQuery.trim().toLowerCase();
+            const matchSearch = !q || s.title.toLowerCase().includes(q) || s.composer.toLowerCase().includes(q);
+            return matchCat && matchSearch;
+        });
+
+        filtered.forEach(song => {
+            const isSelected = song.id === state.currentSong.id;
+            const rhCount = song.notes.filter(n => n.h === 'R').length;
+            const lhCount = song.notes.filter(n => n.h === 'L').length;
+
+            const card = document.createElement('div');
+            card.className = `p-4 rounded-2xl border transition cursor-pointer flex flex-col justify-between gap-3 ${
+                isSelected
+                    ? 'bg-sky-500/15 border-sky-400/60 shadow-lg shadow-sky-500/10'
+                    : 'bg-studio-900/85 hover:bg-studio-850 border-white/10 hover:border-white/25'
+            }`;
+
+            card.innerHTML = `
+                <div>
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <h3 class="font-bold text-base text-white">${song.title}</h3>
+                            <p class="text-xs text-slate-400">${song.composer}</p>
+                        </div>
+                        <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                            song.tags.includes('Kezdő')
+                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                                : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                        }">${song.category}</span>
+                    </div>
+                    <p class="text-xs text-slate-300/80 mt-2 line-clamp-2">${song.description}</p>
+                </div>
+
+                <div class="flex items-center justify-between pt-2 border-t border-white/5 text-[11px]">
+                    <div class="flex items-center gap-2.5 text-slate-400">
+                        <span><i class="fa-solid fa-gauge text-sky-400 mr-1"></i>${song.bpm} BPM</span>
+                        <span><i class="fa-solid fa-music text-purple-400 mr-1"></i>${song.timeSig.join('/')}</span>
+                        <span class="text-sky-300" title="Jobb kéz hangjegyek">J: ${rhCount}</span>
+                        <span class="text-orange-300" title="Bal kéz hangjegyek">B: ${lhCount}</span>
+                    </div>
+                    <button class="px-3 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-studio-950 font-bold text-xs transition">
+                        Gyakorlás <i class="fa-solid fa-arrow-right ml-1"></i>
+                    </button>
+                </div>
+            `;
+
+            card.addEventListener('click', () => {
+                audioEngine.init();
+                loadSong(song.id, false);
+                document.getElementById('library-modal').classList.add('hidden');
+            });
+
+            grid.appendChild(card);
+        });
+    }
+
+    function showCompletionModal() {
+        const totalAttempts = state.hitNotesCount + state.mistakeCount;
+        const acc = totalAttempts === 0 ? 100 : Math.max(0, Math.round((state.hitNotesCount / totalAttempts) * 100));
+        document.getElementById('complete-song-name').textContent = `${state.currentSong.title} — ${state.currentSong.composer}`;
+        document.getElementById('stat-accuracy').textContent = `${acc}%`;
+        document.getElementById('stat-hits').textContent = `${state.hitNotesCount}/${state.totalTargetNotes}`;
+        document.getElementById('stat-stars').textContent = acc >= 92 ? '★★★' : (acc >= 75 ? '★★☆' : '★☆☆');
+        document.getElementById('complete-modal').classList.remove('hidden');
+    }
+
+    // Wire up all UI event listeners
+    function initEventListeners() {
+        // Library Modal
+        document.getElementById('btn-open-library').addEventListener('click', () => {
+            state.isPlaying = false;
+            updatePlayButtonUI();
+            renderSongLibrary();
+            document.getElementById('library-modal').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-library').addEventListener('click', () => {
+            document.getElementById('library-modal').classList.add('hidden');
+        });
+
+        // Category Filters
+        document.querySelectorAll('.cat-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.cat-btn').forEach(b => {
+                    b.className = 'cat-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-studio-800 text-slate-300 hover:bg-studio-700 transition';
+                });
+                btn.className = 'cat-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-500 text-studio-950 transition';
+                activeCategory = btn.dataset.cat;
+                renderSongLibrary();
+            });
+        });
+
+        document.getElementById('song-search').addEventListener('input', (e) => {
+            searchQuery = e.target.value;
+            renderSongLibrary();
+        });
+
+        // Transport Controls
+        document.getElementById('btn-play-pause').addEventListener('click', togglePlayPause);
+        document.getElementById('btn-restart').addEventListener('click', () => {
+            audioEngine.init();
+            loadSong(state.currentSong.id, state.isPlaying);
+        });
+
+        // Practice Modes (Wait vs Listen)
+        const btnWait = document.getElementById('mode-wait');
+        const btnListen = document.getElementById('mode-listen');
+        btnWait.addEventListener('click', () => {
+            state.practiceMode = 'wait';
+            btnWait.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+            btnListen.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition flex items-center gap-1.5';
+        });
+        btnListen.addEventListener('click', () => {
+            audioEngine.init();
+            state.practiceMode = 'listen';
+            state.waitingAtBeat = null;
+            state.requiredMidis.clear();
+            btnListen.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-sky-500/20 text-sky-300 border border-sky-500/40';
+            btnWait.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition flex items-center gap-1.5';
+        });
+
+        // Hand Selection
+        document.querySelectorAll('.hand-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.handMode = btn.dataset.hand;
+                document.querySelectorAll('.hand-btn').forEach(b => {
+                    b.className = 'hand-btn px-2.5 py-1 rounded-lg font-semibold bg-studio-800 text-slate-400 hover:text-white border border-transparent transition';
+                });
+                if (state.handMode === 'both') {
+                    btn.className = 'hand-btn px-2.5 py-1 rounded-lg font-semibold bg-purple-500/20 text-purple-300 border border-purple-500/40 transition';
+                } else if (state.handMode === 'right') {
+                    btn.className = 'hand-btn px-2.5 py-1 rounded-lg font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/40 transition';
+                } else {
+                    btn.className = 'hand-btn px-2.5 py-1 rounded-lg font-semibold bg-orange-500/20 text-orange-300 border border-orange-500/40 transition';
+                }
+                state.waitingAtBeat = null;
+                state.requiredMidis.clear();
+                state.satisfiedMidis.clear();
+                state.totalTargetNotes = getFilteredSongNotes().length;
+            });
+        });
+
+        // Tempo Slider
+        const tempoSlider = document.getElementById('tempo-slider');
+        tempoSlider.addEventListener('input', (e) => {
+            state.tempoPercent = parseInt(e.target.value, 10);
+            document.getElementById('tempo-value').textContent = `${state.tempoPercent}%`;
+        });
+
+        // Metronome
+        const btnMet = document.getElementById('btn-metronome');
+        btnMet.addEventListener('click', () => {
+            audioEngine.init();
+            state.metronomeOn = !state.metronomeOn;
+            btnMet.className = state.metronomeOn
+                ? 'px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center gap-1.5 transition'
+                : 'px-2.5 py-1 rounded-lg bg-studio-850 hover:bg-studio-800 text-slate-400 border border-white/5 flex items-center gap-1.5 transition';
+        });
+
+        // Loop Toggle & Bar Inputs
+        const btnLoop = document.getElementById('btn-loop');
+        const loopBar = document.getElementById('loop-controls-bar');
+        btnLoop.addEventListener('click', () => {
+            state.loopEnabled = !state.loopEnabled;
+            document.getElementById('loop-status').textContent = state.loopEnabled ? 'Be' : 'Ki';
+            btnLoop.className = state.loopEnabled
+                ? 'px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center gap-1.5 transition'
+                : 'px-2.5 py-1 rounded-lg bg-studio-850 hover:bg-studio-800 text-slate-400 border border-white/5 flex items-center gap-1.5 transition';
+            loopBar.classList.toggle('hidden', !state.loopEnabled);
+        });
+
+        document.getElementById('loop-start-bar').addEventListener('change', (e) => {
+            state.loopStartBar = Math.max(1, parseInt(e.target.value, 10) || 1);
+        });
+        document.getElementById('loop-end-bar').addEventListener('change', (e) => {
+            state.loopEndBar = Math.max(state.loopStartBar, parseInt(e.target.value, 10) || 4);
+        });
+
+        // View Switcher (Hybrid vs Sheet Only)
+        const vHybrid = document.getElementById('view-hybrid');
+        const vSheet = document.getElementById('view-sheet');
+        vHybrid.addEventListener('click', () => {
+            state.viewMode = 'hybrid';
+            vHybrid.className = 'px-2 py-0.5 rounded-md bg-studio-800 text-sky-300 font-medium';
+            vSheet.className = 'px-2 py-0.5 rounded-md text-slate-400 hover:text-white font-medium';
+        });
+        vSheet.addEventListener('click', () => {
+            state.viewMode = 'sheet';
+            vSheet.className = 'px-2 py-0.5 rounded-md bg-studio-800 text-sky-300 font-medium';
+            vHybrid.className = 'px-2 py-0.5 rounded-md text-slate-400 hover:text-white font-medium';
+        });
+
+        // PC Keyboard Hints & Octave Shift
+        document.getElementById('btn-toggle-kb-hints').addEventListener('click', () => {
+            state.showKbHints = !state.showKbHints;
+            buildPianoKeyboard();
+        });
+        document.getElementById('pc-oct-down').addEventListener('click', () => {
+            state.pcOctave = Math.max(3, state.pcOctave - 1);
+            document.getElementById('pc-oct-label').textContent = `C${state.pcOctave}`;
+            buildPianoKeyboard();
+        });
+        document.getElementById('pc-oct-up').addEventListener('click', () => {
+            state.pcOctave = Math.min(5, state.pcOctave + 1);
+            document.getElementById('pc-oct-label').textContent = `C${state.pcOctave}`;
+            buildPianoKeyboard();
+        });
+
+        // Completion Modal Buttons
+        document.getElementById('btn-replay-song').addEventListener('click', () => {
+            document.getElementById('complete-modal').classList.add('hidden');
+            loadSong(state.currentSong.id, true);
+        });
+        document.getElementById('btn-next-song-lib').addEventListener('click', () => {
+            document.getElementById('complete-modal').classList.add('hidden');
+            renderSongLibrary();
+            document.getElementById('library-modal').classList.remove('hidden');
+        });
+    }
+
+    // ============================================================================
+    // BOOTSTRAP APPLICATION
+    // ============================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+        buildPianoKeyboard();
+        initEventListeners();
+        initWebMIDI();
+        renderSongLibrary();
+        loadSong('ode-to-joy', false);
+        resizeCanvas();
+        requestAnimationFrame(renderVisualizer);
+    });
+    </script>
+</body>
+</html>
